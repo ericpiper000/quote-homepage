@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dialectical Quote Generator</title>
+  <style>
+    :root{
+      --bg:#0b0b0f;--fg:#e7e7ea;--muted:#9aa0a6;--card:#13131a;--accent:#c4b5fd;--btn:#1f1f29;--ring:#6d28d9;
+    }
+    html,body{height:100%}
+    body{margin:0;background:radial-gradient(1200px 800px at 20% -10%,rgba(196,181,253,.12),transparent),
+                  radial-gradient(800px 600px at 120% 50%,rgba(99,102,241,.12),transparent),var(--bg);
+         color:var(--fg);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial,sans-serif;display:grid;}
+    .wrap{max-width:880px;margin:auto;padding:40px;}
+    .card{background:color-mix(in srgb,var(--card) 85%, transparent);border:1px solid #22242c;box-shadow:0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.02);
+          border-radius:20px;padding:28px 28px 20px}
+    h1{font-weight:700;letter-spacing:.3px;font-size:20px;margin:0 0 14px;color:var(--muted)}
+    blockquote{margin:0;padding:0;font-size:clamp(22px,3.2vw,34px);font-weight:600;letter-spacing:.2px}
+    .byline{margin-top:10px;color:var(--muted);font-size:14px}
+    .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+    button,select{appearance:none;border:1px solid #2a2d37;background:var(--btn);color:var(--fg);border-radius:12px;padding:10px 14px;font-weight:600;cursor:pointer}
+    button:hover,select:hover{border-color:#3a3f4e}
+    button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+    .grow{flex:1}
+    .muted{color:var(--muted);font-size:13px}
+    footer{margin-top:14px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .chip{border:1px solid #2a2d37;border-radius:999px;padding:6px 10px;background:#141421}
+    .small{font-size:12px}
+    .hidden{display:none}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Dialectical Quote Generator</h1>
+      <blockquote id="quote">…</blockquote>
+      <div class="byline" id="byline">— anonymous dialectician</div>
+
+      <div class="row">
+        <button id="new">New quote (⟳)</button>
+        <button id="copy">Copy</button>
+        <select id="flavor" title="Tone">
+          <option value="blend" selected>Blend (Hegel × Žižek)</option>
+          <option value="hegel">More Hegel</option>
+          <option value="zizek">More Žižek</option>
+          <option value="materialist">Materialist</option>
+          <option value="metaphysical">Metaphysical</option>
+          <option value="psychoanalytic">Psychoanalytic</option>
+        </select>
+        <select id="length" title="Length">
+          <option value="short">Short</option>
+          <option value="medium" selected>Medium</option>
+          <option value="long">Long</option>
+        </select>
+        <button id="pin" title="Permalink to this quote">Permalink</button>
+        <span class="grow"></span>
+        <span class="chip small" id="seedchip">seed: —</span>
+      </div>
+
+      <footer>
+        <span class="muted">Auto‑generates on load. Save this file and set it as your browser home page.</span>
+        <span class="muted">Tip: add <code>?auto=1&flavor=zizek</code> to force style on startup.</span>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    // --- Tiny utility RNG so the same seed reproduces the same quote ---
+    function xmur3(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19;}return function(){h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return (h^h>>>16)>>>0}}
+    function sfc32(a,b,c,d){return function(){a>>>0;b>>>0;c>>>0;d>>>0;let t=(a+b)|0;t=(t<<9|t>>>23)>>>0;a=b;b=c;c=d;d=(d+t)|0;return (d>>>0)/4294967296}}
+    function rngFromSeed(seedStr){const seed=xmur3(seedStr);return sfc32(seed(),seed(),seed(),seed())}
+    function pick(r,arr){return arr[Math.floor(r()*arr.length)]}
+
+    // --- Lexicons ---
+    const hegelNouns=["Spirit","Becoming","Negation","Totality","Recognition","Mediation","Sublation","History","Reason","Actuality","Freedom","Substance","Concept","Ethical Life","The Absolute","Self‑consciousness"];
+    const hegelVerbs=["negates","sublates","mediates","reconciles","intuits","overreaches","gathers","estranges","returns to","grounds","actualizes","appears as"];
+    const hegelAdjs=["dialectical","universal","particular","concrete","speculative","immanent","self‑mediating","reconciled","finite","infinite"];
+
+    const zSymbols=["the Real","the Big Other","objet a","drive","enjoyment (jouissance)","ideology","parallax","trash of history","the obscene supplement","contingency","the gap","symptom","formless remainder"];
+    const zMoves=["you know","as it were","precisely because","not despite but because","paradoxically","let us not forget","to put it naively","and this is the point","so, again","the point is not that"];
+
+    const materialist=["labor","commodity form","surplus","apparatus","infrastructure","praxis","contradiction","material conditions","production","the cut of contingency"];
+    const metaphysical=["being","appearance","essence","ground","time","nothingness","necessity","finitude","infinity","aletheia"];
+    const psychoanalytic=["desire","lack","fantasy","drive","transference","symbolic order","law","castration","the gaze","repetition"];
+
+    const closers=["— which is to say, the wound through which the new appears.","and only there does freedom take on flesh.","so that the universal returns as its own exception.","this is the labor of the negative.","hence the subject emerges as a cut in substance.","and the system limps forward on its remainder.","there, history stutters and begins."];
+
+    const fauxAttributions=["Hegel, somewhere between Jena and Berlin","Žižek (probably while gesturing wildly)","a stray footnote that refuses to stay put","a dialectician in a hurry","someone’s marginalia on a red‑underlined page"];
+
+    function sentenceHegel(r){
+      const a=pick(r,hegelNouns), b=pick(r,hegelVerbs), c=pick(r,hegelAdjs), d=pick(r,hegelNouns);
+      return `${a} ${b} the ${c} ${d}` + (r()>0.6?`, ${pick(r,closers)}`:'.');
+    }
+
+    function sentenceZizek(r){
+      const a=pick(r,zMoves), b=pick(r,zSymbols), c=pick(r,materialist.concat(psychoanalytic,metaphysical));
+      return `${a}, ${b} is not ${pick(r,["the opposite","a mask","a mere effect"]) } of ${c} but its very condition` + (r()>0.5?`, ${pick(r,closers)}`:'.');
+    }
+
+    function sentenceBlend(r){
+      const a=pick(r,hegelNouns), b=pick(r,hegelVerbs), c=pick(r,zSymbols), d=pick(r,[...materialist,...psychoanalytic,...metaphysical]);
+      const tail = r()>0.5? ` ${pick(r,zMoves)}, ${pick(r,closers)}`:'.';
+      return `${a} ${b} ${c} through ${d},` + tail;
+    }
+
+    function pad(arr, r){
+      // add a short aphoristic line sometimes
+      if(r()>0.7){
+        return arr.concat(["The contradiction does not resolve; it learns to walk."])
+      }
+      return arr
+    }
+
+    function makeQuote(opts){
+      const {flavor,length,seed} = opts;
+      const r = rngFromSeed(seed);
+      const n = length==='short'?1:length==='long'?3:2;
+      let lines=[];
+      for(let i=0;i<n;i++){
+        if(flavor==='hegel') lines.push(sentenceHegel(r));
+        else if(flavor==='zizek') lines.push(sentenceZizek(r));
+        else if(flavor==='materialist') lines.push(sentenceBlend(r).replace('through','from the standpoint of'));
+        else if(flavor==='metaphysical') lines.push(sentenceBlend(r).replace('through','as the truth of'));
+        else if(flavor==='psychoanalytic') lines.push(sentenceZizek(r));
+        else lines.push( r()>0.5? sentenceBlend(r) : (r()>0.5? sentenceHegel(r): sentenceZizek(r)) );
+      }
+      lines = pad(lines,r);
+      return lines.join(' ');
+    }
+
+    function qs(name){return new URLSearchParams(location.search).get(name)}
+
+    function newSeed(){return (Date.now().toString(36)+Math.random().toString(36).slice(2)).slice(0,10)}
+
+    function generate(permalink){
+      const flavor = (qs('flavor')||selFlavor.value||'blend').toLowerCase();
+      const length = (qs('length')||selLength.value||'medium').toLowerCase();
+      const seedParam = qs('seed');
+      const seed = seedParam || newSeed();
+      const text = makeQuote({flavor,length,seed});
+      quote.textContent = '“'+text+'”';
+      byline.textContent = '— '+ pick(rngFromSeed(seed), fauxAttributions);
+      seedChip.textContent = 'seed: '+seed;
+      if(permalink){
+        const url = new URL(location.href);
+        url.searchParams.set('seed',seed);
+        url.searchParams.set('flavor',flavor);
+        url.searchParams.set('length',length);
+        history.replaceState(null,'',url);
+      }
+    }
+
+    const quote = document.getElementById('quote');
+    const byline = document.getElementById('byline');
+    const seedChip = document.getElementById('seedchip');
+    const selFlavor = document.getElementById('flavor');
+    const selLength = document.getElementById('length');
+
+    document.getElementById('new').addEventListener('click',()=>generate(true));
+    document.getElementById('copy').addEventListener('click',async()=>{
+      const payload = `${quote.textContent}\n${byline.textContent}`;
+      try{await navigator.clipboard.writeText(payload);notify('Copied!')}catch(e){notify('Copy failed');}
+    });
+    document.getElementById('pin').addEventListener('click',()=>{
+      const url = new URL(location.href);
+      url.searchParams.set('auto','1');
+      url.searchParams.set('flavor', selFlavor.value);
+      url.searchParams.set('length', selLength.value);
+      history.replaceState(null,'',url);
+      notify('Permalink updated');
+    });
+
+    function notify(msg){
+      const n = document.createElement('div');
+      n.textContent=msg; n.style.position='fixed'; n.style.right='16px'; n.style.bottom='16px'; n.style.padding='10px 12px'; n.style.background='#11131f'; n.style.color='var(--fg)'; n.style.border='1px solid #2a2d37'; n.style.borderRadius='10px'; n.style.opacity='0'; n.style.transition='opacity .2s ease';
+      document.body.appendChild(n); requestAnimationFrame(()=>n.style.opacity='1');
+      setTimeout(()=>{n.style.opacity='0'; n.addEventListener('transitionend',()=>n.remove(),{once:true})},1200);
+    }
+
+    // Auto-generate on load unless a fixed seed is present & auto=0
+    const auto = (qs('auto')||'1') !== '0';
+    if(auto || !qs('seed')) generate(false);
+  </script>
+</body>
+</html>
